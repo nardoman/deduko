@@ -7,6 +7,8 @@
 (function (root) {
   var D = root.DEDUKO = root.DEDUKO || {};
   var doc = root.document;
+  var VERSION = '1.1.1';   /* shown on the home screen; build.py checks it against manifest.json */
+  D.version = VERSION;
   var PFX = 'deduko.v2.';  /* v2: staircase grid and undo history (v1 saves are not read) */
   var UNDO_MAX = 50;       /* undo entries kept per game */
   var TOOL_IDS = { 1: 'x', 2: 'dot' };  /* tool value = the mark it writes */
@@ -379,7 +381,8 @@
     cur = null;
     L = layout();
     var items = homeItems();
-    show('<div id="home"><div class="apptitle">' + esc(S.appTitle) + '</div><div id="home-list"></div>' +
+    show('<div id="home"><div class="apptitle">' + esc(S.appTitle) + ' <span class="ver" id="app-version">v' +
+      esc(VERSION) + '</span></div><div id="home-list"></div>' +
       '<table class="bar" id="home-foot"><tr><td class="l">' +
       btn('btn-lang', 'lang', S.language + ': ' + D.langs[lang].name) +
       '</td><td class="c">' + btn('btn-code', 'code', S.codeButton) +

@@ -98,7 +98,7 @@ into `dist/` by `tools/build.py base`).
 
 1. Connect the Kindle by USB and open its storage: the root is the folder
    that contains `documents`.
-2. Extract `deduko_1.1.0_manuale.zip` into that root. It adds
+2. Extract `deduko_1.1.1_manuale.zip` into that root. It adds
    `documents/deduko_manuale.sh` (the library item "Deduko"),
    `deduko/pkg/` (the app and its hooks) and the empty folder
    `deduko/packs/` for extra case packs. Overwrite the files of an older
@@ -149,12 +149,12 @@ library shows two "Deduko" items. Progress is kept.
 
 ### Method 3: KPM, from a local file
 
-1. Copy `deduko_1.1.0_kindleany.kpkg` to the `documents` folder of the Kindle
+1. Copy `deduko_1.1.1_kindleany.kpkg` to the `documents` folder of the Kindle
    USB storage.
 2. In the Kindle search bar, run:
 
    ```
-   ;kpm install file:///mnt/us/documents/deduko_1.1.0_kindleany.kpkg
+   ;kpm install file:///mnt/us/documents/deduko_1.1.1_kindleany.kpkg
    ```
 
 On the author's Kindle (KPM 0.2.4) this did not work, for a reason not yet
@@ -185,6 +185,18 @@ device. To remove those too, run `cd /mnt/us/deduko/pkg && sh uninstall.sh`
 from a Kindle shell before deleting the folder: run that way it removes the
 app copy and the registration only (the zip has no `scriptlet/` folder, so it
 leaves the library items alone).
+
+## Troubleshooting
+
+The version you are running is shown next to the title on the home screen
+(for example "Deduko v1.1.1").
+
+| Problem | What to do |
+|---|---|
+| After an upgrade the old version still shows | Restart the Kindle (Settings, Device Options, Restart). Since 1.1.1 the launch hook closes a Deduko instance left open in the background before starting, so this should no longer happen. |
+| "Deduko" is not in the library after installing | Restart the Kindle. Since 1.1.1 the install hook asks the library to scan `documents` again, where the firmware allows it. If it still does not appear, rename `documents/deduko.sh` over USB (for example to `deduko2.sh`): the library adds it as a new item. |
+| The game does not start | Read `deduko/debug.log` on the USB storage: every launch rewrites it with the output of the launch hook. Open an issue with its content. |
+| KPM setup fails | Read `deduko/kpm-setup.log` and open an issue with its content. |
 
 ## How to play
 
@@ -397,7 +409,7 @@ hooks (Git for Windows `sh.exe` works). Run Python with `-B` so no
 | `python -B tools/verify_cases.py package/app/packs/core --langs it,en --sample 20 --throttle 20 --report <dir> --golden content/core/clue-golden.json` | uniqueness, solver, rendering and timing checks; `--golden` compares clue sentences with `content/core/clue-golden.json`; also checks that case codes reproduce the same case and that invalid or unknown-version codes are rejected |
 | `python -B tools/build.py index` | write `package/app/generated/index.js` for desktop testing |
 | `python -B tools/make_icon.py` | draw the library cover (`package/app/icon.png`, copied to `docs/images/cover.png`) and embed it in the scriptlet |
-| `python -B tools/build.py base` | run the checks, build `dist/deduko_1.1.0_kindleany.kpkg` with the vendored `tools/vendor/kpm-helper.py`, and write the manual-install zip `dist/deduko_1.1.0_manuale.zip` |
+| `python -B tools/build.py base` | run the checks, build `dist/deduko_1.1.1_kindleany.kpkg` with the vendored `tools/vendor/kpm-helper.py`, and write the manual-install zip `dist/deduko_1.1.1_manuale.zip` |
 | `python -B tools/e2e_ui.py --shots <dir>` | end-to-end UI test in headless Chrome at 600x800 and 1236x1648, in Italian and English (tools, tap-to-erase, auto-exclude, error mode, codes and keypad, 1.0.0 saves); screenshots go to `<dir>` |
 | `python -B tools/test_launch.py` | after `build.py base`: checks the manual zip's layout and LF endings, runs `sh -n` on the scripts and `launch.sh` (with `DEDUKO_NO_LAUNCH=1`) from the extracted zip and from `package/`, and checks the kpkg version |
 | `python -B tools/build.py pack <packDir> <outDir>` | build a case pack KPM package |
@@ -474,6 +486,13 @@ The desktop tests cannot cover the device itself. Check on a Kindle:
 18. Typing on the Kindle a code generated on the PC (open
     `package/app/index.html` in Chrome, start a new case and note its code)
     gives the same grid and clues, also in the other language.
+19. Upgrade with Deduko still open in the background (open it, go back to the
+    library, run `;kpm upgrade`, open it again): the home screen shows the new
+    version number, and `deduko/debug.log` contains "stopping running
+    instance" followed by "running instance stopped".
+20. After `;kpm install deduko`, "Deduko" appears in the library without a
+    restart; the KPM output shows "library rescan requested" (or "not
+    available" on firmwares without the scanner command).
 
 ## License
 

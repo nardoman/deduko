@@ -27,6 +27,42 @@ case "$TARGET" in
     ""|"/") echo "Deduko: refusing target '$TARGET'"; exit 1 ;;
 esac
 
+# Stop a Deduko instance left running in memory (the Kindle keeps apps open in
+# the background). Without this, starting the app after an upgrade brings back
+# the old instance with the old code. The game saves after every move, so
+# nothing is lost. Only processes started as "mesquite -l <APP_ID>" are touched.
+deduko_pids() {
+    for p in /proc/[0-9]*; do
+        cmd=$(tr '\000' ' ' < "$p/cmdline" 2>/dev/null) || continue
+        case "$cmd" in
+            *mesquite*" -l $APP_ID "*) echo "${p#/proc/}" ;;
+        esac
+    done
+}
+stop_running() {
+    pids=$(deduko_pids)
+    if [ -z "$pids" ]; then
+        echo "Deduko: no running instance"
+        return 0
+    fi
+    echo "Deduko: stopping running instance (pid $pids)"
+    lipc-set-prop com.lab126.appmgrd stop "app://$APP_ID" >/dev/null 2>&1
+    sleep 1
+    pids=$(deduko_pids)
+    [ -n "$pids" ] && kill $pids 2>/dev/null && sleep 1
+    pids=$(deduko_pids)
+    [ -n "$pids" ] && kill -9 $pids 2>/dev/null && sleep 1
+    if [ -n "$(deduko_pids)" ]; then
+        echo "Deduko: could not stop the running instance; restart the Kindle if the old version shows"
+    else
+        echo "Deduko: running instance stopped"
+    fi
+    return 0
+}
+if [ "$DEDUKO_NO_LAUNCH" != "1" ]; then
+    stop_running
+fi
+
 # Directory names: letters, digits, _ and - only.
 valid_name() {
     case "$1" in

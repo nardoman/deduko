@@ -7,6 +7,8 @@ Usage:
                                       and write the manual-install zip dist/deduko_<v>_manuale.zip
   build.py pack <packDir> <outDir>    pack a case pack folder as the KPM package deduko-pack-<id>
                 [--author NAME] [--scratch DIR]
+  build.py repo [<kpkg>]              add a .kpkg (default: the current version in dist/) to the
+                                      KPM repository kpm/ (manifest.json + packages/<id>/artifacts/)
 
 The manual zip is extracted into the Kindle root (the folder that contains
 documents/): documents/deduko_manuale.sh is the package scriptlet header plus
@@ -239,6 +241,13 @@ def cmd_base(args):
     with open(manifest_path, "rb") as f:
         before = f.read()
     manifest = json.loads(before.decode("utf-8"))
+    version = ".".join(str(v) for v in manifest["version"])
+    with open(os.path.join(APP, "js", "ui.js"), encoding="utf-8") as f:
+        m = re.search(r"var VERSION = '([0-9.]+)';", f.read())
+    if not m or m.group(1) != version:
+        print("ui.js VERSION %r does not match manifest.json %s" % (m.group(1) if m else None, version))
+        return 1
+    print("ui.js VERSION matches manifest.json (%s)" % version)
     kpm_pack(PKG, DIST)
     with open(manifest_path, "rb") as f:
         after = f.read()
@@ -356,6 +365,82 @@ def cmd_pack(args):
     return 0
 
 
+KPM_REPO = os.path.join(ROOT, "kpm")
+REPO_INFO = {"id": "nardoman", "name": "Deduko",
+             "description": "Deduko, a detective logic-grid puzzle game for jailbroken Kindles"}
+REPO_URL = "https://raw.githubusercontent.com/nardoman/deduko/main/kpm/manifest.json"
+
+
+def kpkg_manifest(path):
+    with tarfile.open(path, "r:*") as t:
+        m = t.extractfile(t.getmember("manifest.json"))
+        return json.loads(m.read().decode("utf-8"))
+
+
+def cmd_repo(args):
+    """Add a .kpkg (default: the current version in dist/) to the KPM repository in kpm/.
+
+    KPM fetches the manifest from REPO_URL and resolves each artifact url
+    relative to the folder of manifest.json, so kpm/ works from the raw GitHub
+    URL without GitHub Pages. Artifacts already in the repository are kept; an
+    artifact with the same id and version is replaced."""
+    if args.kpkg:
+        src = os.path.abspath(args.kpkg)
+    else:
+        with open(os.path.join(PKG, "manifest.json"), encoding="utf-8") as f:
+            src = os.path.join(DIST, kpkg_name(json.load(f)))
+    if not os.path.isfile(src):
+        print("missing %s (run build.py base first)" % src)
+        return 1
+    m = kpkg_manifest(src)
+    ver = ".".join(str(v) for v in m["version"])
+    plat = "-".join(m["supported_platforms"]) if m.get("supported_platforms") else "kindleany"
+    rel = "packages/%s/artifacts/%s_%s_%s.kpkg" % (m["id"], m["id"], ver, plat)
+    man_path = os.path.join(KPM_REPO, "manifest.json")
+    if os.path.isfile(man_path):
+        with open(man_path, encoding="utf-8") as f:
+            repo = json.load(f)
+    else:
+        repo = dict(manifest_version=2, packages={}, **REPO_INFO)
+    pkg = repo["packages"].setdefault(m["id"], {"artifacts": []})
+    pkg["name"], pkg["author"], pkg["description"] = m["name"], m["author"], m["description"]
+    arts = [a for a in pkg["artifacts"] if a["version"] != m["version"]]
+    arts.append({"url": rel, "version": m["version"], "dependencies": m.get("dependencies", []),
+                 "supported_platforms": m.get("supported_platforms")})
+    arts.sort(key=lambda a: a["version"])
+    pkg["artifacts"] = arts
+    dst = os.path.join(KPM_REPO, *rel.split("/"))
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copyfile(src, dst)
+    # every artifact listed must exist, with a forward-slash relative url
+    for pid, p in repo["packages"].items():
+        for a in p["artifacts"]:
+            if "\\" in a["url"] or a["url"].startswith("/"):
+                print("bad url %s" % a["url"])
+                return 1
+            f = os.path.join(KPM_REPO, *a["url"].split("/"))
+            if not os.path.isfile(f) or kpkg_manifest(f)["version"] != a["version"]:
+                print("artifact %s missing or with a different version" % a["url"])
+                return 1
+    with open(man_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(repo))
+    base = REPO_URL.rsplit("/", 1)[0]
+    print("OK %s: %s %s" % (man_path, m["id"], ver))
+    print("   add-repo URL: %s" % REPO_URL)
+    print("   artifact URL: %s/%s" % (base, rel))
+    # the setup booklet goes into dist/ too, to be attached to the release
+    setup = os.path.join(KPM_REPO, "deduko_kpm_setup.sh")
+    if os.path.isfile(setup):
+        with open(setup, "rb") as f:
+            if b"\r" in f.read():
+                print("CR in %s" % setup)
+                return 1
+        os.makedirs(DIST, exist_ok=True)
+        shutil.copyfile(setup, os.path.join(DIST, "deduko_kpm_setup.sh"))
+        print("OK %s copied to dist/" % os.path.basename(setup))
+    return 0
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description="Deduko build tool")
     sub = ap.add_subparsers(dest="cmd")
@@ -367,7 +452,11 @@ def main(argv):
     p.add_argument("outdir")
     p.add_argument("--author", default="nardoman")
     p.add_argument("--scratch", default=None)
+    r = sub.add_parser("repo", help="add a .kpkg to the KPM repository in kpm/")
+    r.add_argument("kpkg", nargs="?", default=None, help="default: dist/deduko_<current version>_kindleany.kpkg")
     args = ap.parse_args(argv)
+    if args.cmd == "repo":
+        return cmd_repo(args)
     if args.cmd == "index":
         return cmd_index(args)
     if args.cmd == "base":

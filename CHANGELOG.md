@@ -4,6 +4,25 @@ All notable changes to Deduko are listed here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] - 2026-11-28
+
+### Added
+
+- The version number is shown next to the title on the home screen.
+- Troubleshooting section in the README.
+
+### Fixed
+
+- After an upgrade the Kindle could bring back the old version, still open in
+  the background. The launch hook now closes a running Deduko instance before
+  starting it (only the process started as `mesquite -l com.nardoman.deduko`;
+  progress is saved after every move, so nothing is lost).
+- After installing with KPM the library could miss the "Deduko" item until
+  the Kindle was restarted. The install hook now asks the library to scan
+  `documents` again, where the firmware allows it.
+- With the KPM install the launch output now goes to `deduko/debug.log`, as
+  with the manual zip.
+
 ## [1.1.0] - 2026-11-25
 
 ### Added
